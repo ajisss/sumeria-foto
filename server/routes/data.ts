@@ -89,6 +89,9 @@ dataRoutes.post(
     const parsed = syncBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) throw new HTTPException(400, { message: "Format data tidak valid" });
     const { changes } = parsed.data;
+    if (changes.some((x) => x.op === "delete") && !can(user.role, `delete:${key}`)) {
+      throw new HTTPException(403, { message: "Tidak punya akses untuk menghapus" });
+    }
     // `pic` selalu dihitung server dari created_by; abaikan kiriman klien supaya tidak tersimpan/dipalsukan.
     if (key === "customers") {
       for (const ch of changes) {

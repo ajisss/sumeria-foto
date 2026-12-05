@@ -1482,6 +1482,7 @@ const NAV_NEEDS = {
   expenses: "read:expenses",
   ledger: "read:expenses",
   margin: "read:expenses",
+  packages: "analytics:finance",
 };
 const PACKAGE_PRICES = {};
 // nama package -> daftar poin deskripsi (dari katalog Package Item); dipakai sebagai pilihan deskripsi di quotation/invoice.
@@ -3096,7 +3097,7 @@ function BackupModal({ ctx: o, onClose: a }) {
       a());
   }
   const e2 = React.createElement,
-    canRestore = !o.can || ["customers", "quotations", "invoices", "expenses"].every((q) => o.can("write:" + q)),
+    canRestore = !o.can || ["customers", "quotations", "invoices", "expenses"].every((q) => o.can("write:" + q) && o.can("delete:" + q)),
     lb = o.lastBackupAt ? Math.floor((Date.now() - new Date(o.lastBackupAt).getTime()) / 864e5) : null,
     stat = lb === null ? v("backup_never") : `${v("backup_last")} ${lb === 0 ? v("backup_today") : `${lb} ${v("backup_days_ago")}`}`,
     sec = (icon, title, hint, kids) =>
@@ -3178,7 +3179,9 @@ function PageRouter({ tab: o, ctx: a }) {
         : React.createElement(HomePage, { ctx: a });
     case "packages":
     case "bestsellers":
-      return React.createElement(PackagesPage, { ctx: a });
+      return a.can("analytics:finance")
+        ? React.createElement(PackagesPage, { ctx: a })
+        : React.createElement(HomePage, { ctx: a });
     default:
       return React.createElement(a.can("analytics:finance") ? AnalyticsPage : CustomerAnalyticsPage, { ctx: a });
   }
@@ -3989,7 +3992,7 @@ function CustomersPage({ ctx: o }) {
       c(null),
       h && h("Customer deleted"));
   }
-  const sel = useSelection(C, o.can ? o.can("write:customers") : !0);
+  const sel = useSelection(C, o.can ? o.can("delete:customers") : !0);
   return React.createElement(
     "div",
     null,
@@ -4107,7 +4110,8 @@ function CustomersPage({ ctx: o }) {
                         title: e("edit"),
                         onClick: () => u(I),
                       }),
-                      React.createElement(IconBtn, {
+                      (!o.can || o.can("delete:customers")) &&
+                        React.createElement(IconBtn, {
                         icon: Trash2,
                         title: e("delete"),
                         tone: "danger",
@@ -4844,7 +4848,7 @@ function QuotationsPage({ ctx: o }) {
       };
     (e((T) => [...T, E]), l("invoices"), hh && hh("Converted to invoice ✓"));
   }
-  const sel = useSelection(w, o.can ? o.can("write:quotations") : !0);
+  const sel = useSelection(w, o.can ? o.can("delete:quotations") : !0);
   return React.createElement(
     "div",
     null,
@@ -4946,6 +4950,7 @@ function QuotationsPage({ ctx: o }) {
                         title: d("quo_convert"),
                         onClick: () => g(i),
                       }),
+                      (!o.can || o.can("delete:quotations")) &&
                       React.createElement(IconBtn, {
                         icon: Trash2,
                         tone: "danger",
@@ -5182,7 +5187,7 @@ function InvoicesPage({ ctx: o }) {
   }
   const g = (i) =>
     i === "Paid Full" ? "green" : i === "Belum Bayar" ? "gray" : "amber";
-  const sel = useSelection(w, o.can ? o.can("write:invoices") : !0);
+  const sel = useSelection(w, o.can ? o.can("delete:invoices") : !0);
   return React.createElement(
     "div",
     null,
@@ -5314,6 +5319,7 @@ function InvoicesPage({ ctx: o }) {
                         title: d("edit"),
                         onClick: () => m(i),
                       }),
+                      (!o.can || o.can("delete:invoices")) &&
                       React.createElement(IconBtn, {
                         icon: Trash2,
                         tone: "danger",
@@ -6353,7 +6359,7 @@ function ExpensesPage({ ctx: o }) {
   const orphanIds = new Set(r.map((x) => x.id)),
     orphans = a.filter((x) => x.category === "Project" && x.invoiceId && !orphanIds.has(x.invoiceId)),
     idLang = o.lang !== "en";
-  const sel = useSelection(S, o.can ? o.can("write:expenses") : !0);
+  const sel = useSelection(S, o.can ? o.can("delete:expenses") : !0);
   return React.createElement(
     "div",
     null,
@@ -6376,6 +6382,7 @@ function ExpensesPage({ ctx: o }) {
             ? `${orphans.length} pengeluaran Project tidak punya invoice lagi (invoice-nya sudah dihapus).`
             : `${orphans.length} Project expense(s) no longer have an invoice (the invoice was deleted).`,
         ),
+        (!o.can || o.can("delete:expenses")) &&
         React.createElement(Button, { variant: "secondary", icon: Trash2, onClick: () => setOrphanAsk(!0) }, idLang ? "Hapus" : "Delete"),
       ),
     orphanAsk &&
@@ -6704,6 +6711,7 @@ function ExpensesPage({ ctx: o }) {
                   React.createElement(
                     TableCell,
                     null,
+                    (!o.can || o.can("delete:expenses")) &&
                     React.createElement(IconBtn, {
                       icon: Trash2,
                       tone: "danger",
@@ -6804,7 +6812,7 @@ function LedgerPage({ ctx: o }) {
   }
   const s = m.reduce((i, h) => i + h.amount, 0),
     g = k.reduce((i, h) => i + h.amount, 0);
-  const sel = useSelection(B, o.can ? o.can("write:expenses") && o.can("write:invoices") : !0);
+  const sel = useSelection(B, o.can ? o.can("delete:expenses") && o.can("delete:invoices") : !0);
   return React.createElement(
     "div",
     null,
@@ -6931,6 +6939,7 @@ function LedgerPage({ ctx: o }) {
                   React.createElement(
                     TableCell,
                     null,
+                    (!o.can || o.can("delete:expenses") || i.type === "Income") &&
                     React.createElement(IconBtn, {
                       icon: Trash2,
                       tone: "danger",
@@ -7428,7 +7437,9 @@ function PrintView({ target: o, onClose: a }) {
           --c-overlay: rgba(15,20,26,0.45); --c-shadow: rgba(15,20,26,0.08);
           color-scheme: light;
         }
-        @media print { .no-print { display: none !important; } .print-sheet { box-shadow: none !important; margin: 0 !important; } body { background: #fff !important; } }
+        /* margin halaman 0 = browser tidak mencetak header/footer-nya (URL situs, tanggal, judul). Jarak tepi dibuat lewat padding dokumen. */
+        @page { margin: 0; }
+        @media print { .no-print { display: none !important; } .print-light-scope { padding: 0 !important; background: #fff !important; } .print-sheet { box-shadow: none !important; margin: 0 !important; max-width: none !important; border-radius: 0 !important; } body { background: #fff !important; } }
         @media (max-width: 480px) {
           .items-table th, .items-table td { padding-left: 2px !important; padding-right: 2px !important; }
           .items-table .price-cell { font-size: 9.3px !important; }

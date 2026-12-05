@@ -261,10 +261,11 @@ describe("batas ukuran", () => {
 });
 
 describe("privilege escalation antar role", () => {
-  it("admin tidak bisa baca/tulis expenses maupun analytics finance", async () => {
+  it("admin tidak bisa baca analytics finance maupun mengelola user; expenses boleh input tapi tidak boleh hapus", async () => {
     const a = await login("admin@s.test");
-    expect((await call("/api/data/expenses", { jar: a.jar })).status).toBe(403);
-    expect((await call("/api/data/expenses/sync", { method: "POST", jar: a.jar, json: { changes: [{ op: "upsert", id: "ax", version: 0, data: {} }] } })).status).toBe(403);
+    expect((await call("/api/data/expenses", { jar: a.jar })).status).toBe(200);
+    expect((await call("/api/data/expenses/sync", { method: "POST", jar: a.jar, json: { changes: [{ op: "upsert", id: "ax", version: 0, data: {} }] } })).status).toBe(200);
+    expect((await call("/api/data/expenses/sync", { method: "POST", jar: a.jar, json: { changes: [{ op: "delete", id: "ax", version: 1 }] } })).status).toBe(403);
     expect((await call("/api/analytics", { jar: a.jar })).status).toBe(403);
     expect((await call("/api/users", { jar: a.jar })).status).toBe(403);
   });

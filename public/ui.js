@@ -383,13 +383,17 @@ function TableCell({ className, children, ...p }) {
   return React.createElement("td", { ...p, className: uiCx("ui-td", className) }, children);
 }
 
+/* Titik klik/tap terakhir: dipakai UiDate supaya kalender muncul di dekat tempat user mengklik, bukan di tepi kiri field. */
+const UI_LAST_PTR = { x: null };
+if (typeof document !== "undefined") document.addEventListener("pointerdown", (e) => { UI_LAST_PTR.x = e.clientX; }, true);
+
 /* ---- Popover bawaan (portal ke body, posisi fixed supaya tidak terpotong overflow modal/tabel) ---- */
 function uiUsePop(open, setOpen, triggerRef) {
   const [pos, setPos] = React.useState(null);
   React.useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const r = triggerRef.current.getBoundingClientRect();
-    setPos({ left: r.left, top: r.bottom + 6, width: r.width, upTop: r.top - 6 });
+    setPos({ left: r.left, top: r.bottom + 6, width: r.width, upTop: r.top - 6, right: r.right, bottom: r.bottom, topEdge: r.top, px: UI_LAST_PTR.x });
   }, [open]);
   React.useEffect(() => {
     if (!open) return;
@@ -572,6 +576,17 @@ function UiDate({ value, onChange, style, disabled, className }) {
   const nav = (n) => setView(new Date(y, m + n, 1));
   const calIcon = h("svg", { width: 15, height: 15, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h("rect", { x: 3, y: 4, width: 18, height: 18, rx: 2 }), h("path", { d: "M16 2v4M8 2v4M3 10h18" }));
   const { width, padding, minWidth } = style || {};
+  // Kalender 252px lebar, ±300px tinggi. Horizontal: di dekat titik klik (tetap di dalam layar). Vertikal: di bawah field,
+  // atau di atas bila bawahnya tidak muat.
+  let calPos = null;
+  if (open && pos) {
+    const CW = 252, CH = 300, vw = window.innerWidth, vh = window.innerHeight;
+    const px = pos.px != null && pos.px >= pos.left && pos.px <= pos.right ? pos.px : pos.left;
+    const left = Math.max(8, Math.min(px - 28, vw - CW - 8));
+    const below = pos.top + CH <= vh - 8;
+    const top = below ? pos.top : pos.topEdge - 6 - CH >= 8 ? pos.topEdge - 6 - CH : Math.max(8, vh - CH - 8);
+    calPos = { left: Math.max(8, left), top };
+  }
   return h(
     React.Fragment,
     null,
@@ -579,7 +594,7 @@ function UiDate({ value, onChange, style, disabled, className }) {
     open && pos && (
       h(
         "div",
-        { className: "ui-pop ui-cal", style: { left: Math.min(pos.left, window.innerWidth - 268), top: Math.min(pos.top, window.innerHeight - 330) } },
+        { className: "ui-pop ui-cal", style: calPos },
         h("div", { className: "ui-cal-h" },
           h("button", { type: "button", className: "ui-cal-nav", onClick: () => nav(-1), "aria-label": "Prev" }, h("svg", { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "m15 18-6-6 6-6" }))),
           h("b", null, view.toLocaleDateString(loc, { month: "long", year: "numeric" })),
