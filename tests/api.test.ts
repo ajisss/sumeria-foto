@@ -222,7 +222,7 @@ describe("rbac data (per record)", () => {
     await pool.query("insert into records (collection, id, data) values ('customers','legacy-1','{\"id\":\"legacy-1\",\"name\":\"L1\",\"phone\":\"0877-0000-0001\"}'),('customers','legacy-2','{\"id\":\"legacy-2\",\"name\":\"L2\",\"phone\":\"0877-0000-0001\"}')");
     expect((await up("legacy-2", { name: "L2 edit", phone: "0877-0000-0001" }, 1)).data.results[0].ok).toBe(true);
     // menghapus customer membebaskan nomornya
-    await sync(admin, "customers", [{ op: "delete", id: "dup-e", version: 1 }]);
+    await sync((await login("owner@x.test")).jar, "customers", [{ op: "delete", id: "dup-e", version: 1 }]);
     expect((await up("dup-f", { name: "Fani", phone: "0899-5555-6666" })).data.results[0].ok).toBe(true);
   });
 
@@ -236,20 +236,29 @@ describe("rbac data (per record)", () => {
     expect(next.data.records.map((r: any) => r.id).at(-1)).toBe("e0z");
   });
 
-  it("admin: hanya Sales + Customer; tanpa expenses, users, analytics finance", async () => {
+  it("admin: Sales + Customer + Expenses (input/ubah saja, tanpa hapus); packages hanya baca; tanpa users & analytics finance", async () => {
     const { jar } = await login("admin@x.test");
-    for (const k of ["customers", "quotations", "invoices", "packages"]) {
+    for (const k of ["customers", "quotations", "invoices", "expenses"]) {
       expect((await call(`/api/data/${k}`, { jar })).status, k).toBe(200);
       expect((await sync(jar, k, [{ op: "upsert", id: "adm-" + k, version: 0, data: { id: "adm-" + k } }])).status, k).toBe(200);
+      // ubah record sendiri boleh, hapus tidak
+      expect((await sync(jar, k, [{ op: "upsert", id: "adm-" + k, version: 1, data: { id: "adm-" + k, n: 2 } }])).status, k).toBe(200);
+      expect((await sync(jar, k, [{ op: "delete", id: "adm-" + k, version: 2 }])).status, "delete " + k).toBe(403);
     }
-    expect((await call("/api/data/expenses", { jar })).status).toBe(403);
-    expect((await sync(jar, "expenses", [{ op: "upsert", id: "adm-e", version: 0, data: {} }])).status).toBe(403);
+    // katalog paket: baca ok (dropdown quotation/invoice), tulis & hapus ditolak
+    expect((await call("/api/data/packages", { jar })).status).toBe(200);
+    expect((await sync(jar, "packages", [{ op: "upsert", id: "adm-p", version: 0, data: { id: "adm-p" } }])).status).toBe(403);
+    expect((await sync(jar, "packages", [{ op: "delete", id: "x", version: 1 }])).status).toBe(403);
+    // record tetap ada setelah percobaan hapus
+    const left = (await call("/api/data/customers", { jar })).data.records.map((r: any) => r.id);
+    expect(left).toContain("adm-customers");
     expect((await call("/api/users", { jar })).status).toBe(403);
     expect((await call("/api/analytics?start=2026-01-01&end=2026-02-28", { jar })).status).toBe(403);
     const me = (await call("/api/me", { jar })).data.permissions as string[];
     expect(me).not.toContain("analytics:finance");
-    expect(me).not.toContain("read:expenses");
     expect(me).not.toContain("users:manage");
+    expect(me).toEqual(expect.arrayContaining(["read:expenses", "write:expenses"]));
+    expect(me.filter((x) => x.startsWith("delete:"))).toEqual([]);
   });
 
   it("payload tidak valid ditolak", async () => {

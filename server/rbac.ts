@@ -4,12 +4,13 @@ export type Role = (typeof ROLES)[number];
 export const COLLECTIONS = ["customers", "quotations", "invoices", "expenses", "packages"] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 
+// delete:<koleksi> = menghapus record. Dipisah dari write supaya admin boleh input/ubah tapi tidak boleh menghapus.
 // targets:manage = membuat/mengubah target omset bulanan (hanya owner).
 // analytics:finance = angka keuangan di Analytics (revenue, outstanding, dst). Tanpa ini hanya analytics pelanggan.
-export type Permission = `read:${Collection}` | `write:${Collection}` | "users:manage" | "analytics:finance" | "targets:manage";
+export type Permission = `read:${Collection}` | `write:${Collection}` | `delete:${Collection}` | "users:manage" | "analytics:finance" | "targets:manage";
 
 const all: Permission[] = [
-  ...COLLECTIONS.flatMap((c) => [`read:${c}`, `write:${c}`] as Permission[]),
+  ...COLLECTIONS.flatMap((c) => [`read:${c}`, `write:${c}`, `delete:${c}`] as Permission[]),
   "users:manage",
   "analytics:finance",
   "targets:manage",
@@ -18,20 +19,23 @@ const all: Permission[] = [
 const matrix: Record<Role, ReadonlySet<Permission>> = {
   // owner: segalanya, termasuk kelola semua user (satu-satunya yang boleh membuat/mengubah akun).
   owner: new Set(all),
-  // admin: hanya menu Sales (quotation, invoice, orders, kalender, package item) + Customer.
-  // Tanpa pengeluaran/keuangan, tanpa analytics finance, tanpa kelola user.
+  // admin: Sales (quotation, invoice, orders, kalender) + Customer + Expenses. Boleh input/ubah, TIDAK boleh menghapus
+  // apa pun. Katalog paket hanya dibaca (untuk dropdown quotation/invoice), tidak ada halaman Package Item.
+  // Tanpa analytics finance, tanpa kelola user.
   admin: new Set<Permission>([
     "read:customers", "write:customers",
     "read:quotations", "write:quotations",
     "read:invoices", "write:invoices",
-    "read:packages", "write:packages",
+    "read:expenses", "write:expenses",
+    "read:packages",
   ]),
   // staff: operasional harian. Tidak bisa lihat pengeluaran.
   staff: new Set<Permission>([
     "read:customers", "write:customers",
     "read:quotations", "write:quotations",
     "read:invoices", "write:invoices",
-    // katalog paket: staff boleh baca (untuk dropdown quotation/invoice), ubah hanya owner/admin.
+    "delete:customers", "delete:quotations", "delete:invoices",
+    // katalog paket: staff boleh baca (untuk dropdown quotation/invoice), ubah hanya owner.
     "read:packages",
     "analytics:finance",
   ]),
