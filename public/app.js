@@ -4012,11 +4012,12 @@ function CustomersPage({ ctx: o }) {
           },
           e("cust_export_xls"),
         ),
-        React.createElement(
-          Button,
-          { icon: Plus, onClick: () => u({}) },
-          e("cust_add"),
-        ),
+        (!o.can || o.can("write:customers")) &&
+          React.createElement(
+            Button,
+            { icon: Plus, onClick: () => u({}) },
+            e("cust_add"),
+          ),
       ),
       search: React.createElement(SearchBox, {
         value: l,
@@ -4105,7 +4106,8 @@ function CustomersPage({ ctx: o }) {
                         title: e("orders_detail"),
                         onClick: () => n(I.id),
                       }),
-                      React.createElement(IconBtn, {
+                      (!o.can || o.can("write:customers")) &&
+                        React.createElement(IconBtn, {
                         icon: Pencil,
                         title: e("edit"),
                         onClick: () => u(I),
@@ -4856,11 +4858,9 @@ function QuotationsPage({ ctx: o }) {
     React.createElement(PageHeader, {
       title: d("quo_title"),
       subtitle: d("quo_subtitle"),
-      action: React.createElement(
-        Button,
-        { icon: Plus, onClick: B },
-        d("quo_create"),
-      ),
+      action: (!o.can || o.can("write:quotations"))
+        ? React.createElement(Button, { icon: Plus, onClick: B }, d("quo_create"))
+        : null,
       search: React.createElement(SearchBox, {
         value: f,
         onChange: v,
@@ -4940,11 +4940,13 @@ function QuotationsPage({ ctx: o }) {
                         onWhatsApp: () => sendQuotationWhatsApp(i),
                         t: d,
                       }),
+                      (!o.can || o.can("write:quotations")) &&
                       React.createElement(IconBtn, {
                         icon: Pencil,
                         title: d("edit"),
                         onClick: () => m(i),
                       }),
+                      (!o.can || (o.can("write:quotations") && o.can("write:invoices"))) &&
                       React.createElement(IconBtn, {
                         icon: Receipt,
                         title: d("quo_convert"),
@@ -5195,11 +5197,9 @@ function InvoicesPage({ ctx: o }) {
     React.createElement(PageHeader, {
       title: d("inv_title"),
       subtitle: d("inv_subtitle"),
-      action: React.createElement(
-        Button,
-        { icon: Plus, onClick: B },
-        d("inv_create"),
-      ),
+      action: (!o.can || o.can("write:invoices"))
+        ? React.createElement(Button, { icon: Plus, onClick: B }, d("inv_create"))
+        : null,
       search: React.createElement(SearchBox, {
         value: f,
         onChange: v,
@@ -5314,6 +5314,7 @@ function InvoicesPage({ ctx: o }) {
                         onWhatsApp: () => sendInvoiceWhatsApp(i),
                         t: d,
                       }),
+                      (!o.can || o.can("write:invoices")) &&
                       React.createElement(IconBtn, {
                         icon: Pencil,
                         title: d("edit"),
@@ -6939,7 +6940,7 @@ function LedgerPage({ ctx: o }) {
                   React.createElement(
                     TableCell,
                     null,
-                    (!o.can || o.can("delete:expenses") || i.type === "Income") &&
+                    (!o.can || o.can(i.type === "Income" ? "delete:invoices" : "delete:expenses")) &&
                     React.createElement(IconBtn, {
                       icon: Trash2,
                       tone: "danger",
